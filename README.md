@@ -7,7 +7,7 @@ Agent skill + bundled Remotion template untuk membuat video explainer 2D bergaya
 
 ## Isi Repository
 
-- `SKILL.md` — Instruksi utama skill (Intake Gate 4 pertanyaan wajib: topik, script atau draft + ACC, format 9:16/16:9, sumber VO; alur ElevenLabs 2-tahap aman kredit; layout & QA invariants)
+- `SKILL.md` — Instruksi utama skill (Intake Gate 4 pertanyaan wajib, optional script draft + ACC, Storyboard Gate wajib konfirmasi/revisi sampai fix, alur ElevenLabs 2-tahap aman kredit, layout & QA invariants)
 - `references/scene-catalog.md` — Spesifikasi 7 scene bawaan, katalog desain GPU & CPU, safe zone `9:16` / `16:9`, dan aturan audio
 - `scripts/scaffold_video.ps1` — Generator proyek Remotion dari template (`-Format "9:16" | "16:9"`, `-NoCaptions`, shared `node_modules`)
 - `scripts/elevenlabs_tts.py` — Integrasi ElevenLabs API (`/with-timestamps`) dengan voice default `XA3P1cj7XJexe6Zq0ATX`, pilihan model live (`models`), simulasi biaya 0 kredit (`plan`), dan generasi `voiceover.mp3` + `words.json` (`generate --approve`)
