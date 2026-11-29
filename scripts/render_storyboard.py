@@ -543,13 +543,14 @@ def render_html(data: dict[str, Any], mode: str = "inline") -> str:
         )
 
         if mode == "inline":
+            badge_max_w = 140 if landscape else 64
             cards_html.append(
                 f'<button type="button" data-idx="{i}" '
                 f'class="sb-card group shrink-0 text-left rounded-lg border transition-all p-1.5 '
                 f'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] focus:outline-none">'
-                f'<div class="flex items-center justify-between gap-1 text-xs mb-1 px-0.5">'
+                f'<div class="flex items-center justify-between gap-1 text-xs mb-1 px-0.5" style="width:{panel_w}px;">'
                 f'<span class="font-semibold text-[var(--foreground)]">#{idx}</span>'
-                f'<span class="font-mono text-[var(--muted-foreground)] truncate max-w-[140px]">{esc(type_badge)}</span>'
+                f'<span class="font-mono text-[var(--muted-foreground)] truncate" style="max-width:{badge_max_w}px;">{esc(type_badge)}</span>'
                 f'<span class="font-mono text-[var(--muted-foreground)]">{dur:.1f}s</span>'
                 f"</div>"
                 f'<div class="rounded overflow-hidden border border-[var(--border)]" style="width:{panel_w}px;height:{panel_h}px;">{svg}</div>'
