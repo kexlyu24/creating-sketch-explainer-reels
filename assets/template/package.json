@@ -1,0 +1,27 @@
+{
+  "name": "sketch-explainer-template",
+  "version": "1.0.0",
+  "description": "Reusable 9:16 & 16:9 30fps 2D hand-drawn graph-paper explainer video template (Remotion) inspired by TEK101 style.",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio",
+    "build": "remotion bundle",
+    "render": "remotion render ExplainerReel out/video.mp4",
+    "render:reel": "remotion render ExplainerReel out/video.mp4",
+    "render:long": "remotion render ExplainerLong out/video_16x9.mp4",
+    "render:still": "remotion still ExplainerReel out/preview.png --frame=90",
+    "render:still:long": "remotion still ExplainerLong out/preview_16x9.png --frame=90",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.280",
+    "@remotion/cli": "^4.0.280",
+    "@remotion/google-fonts": "^4.0.280"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}
