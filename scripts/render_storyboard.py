@@ -144,10 +144,12 @@ def svg_chip(
         f'fill="{fill}" stroke="{COLORS["ink"]}" stroke-width="9"/>'
     )
     text_color = COLORS["ink"] if fill.lower() in ("#d5d7dc", "#d6d4cf", "#faf7f1", "#fbc50f", "#9bd628") else COLORS["white"]
-    lbl_y = -18 if smiling else 18
+    lbl_y = -18 if smiling else 14
+    lbl_txt = truncate(label, 14)
+    lbl_fs = max(24, min(int(size * 0.24), int((size * 0.84) / max(1, len(lbl_txt) * 0.62))))
     parts.append(
         f'<text x="0" y="{lbl_y}" text-anchor="middle" fill="{text_color}" '
-        f'font-family="\'Comic Sans MS\', \'Segoe Print\', cursive" font-size="{int(size * 0.24)}" font-weight="700">{esc(truncate(label, 12))}</text>'
+        f'font-family="\'Comic Sans MS\', \'Segoe Print\', cursive" font-size="{lbl_fs}" font-weight="700">{esc(lbl_txt)}</text>'
     )
     if smiling:
         parts.append(
@@ -210,7 +212,8 @@ def svg_caption_pill(narration: str, highlight_words: list[str], landscape: bool
     pill_h = 84 if landscape else 106
     px = (w - pill_w) / 2
     py = 950 if landscape else 305
-    hl_note = f' · ★ {", ".join(highlight_words[:2])}' if highlight_words else ""
+    clean_hl = [re.sub(r"[,.;:!?]+$", "", str(x)).strip() for x in highlight_words if str(x).strip()]
+    hl_note = f'★ {", ".join(clean_hl[:2])}' if clean_hl else ""
     display = truncate(snippet, 48 if landscape else 32)
     return (
         f'<g>'
@@ -221,8 +224,8 @@ def svg_caption_pill(narration: str, highlight_words: list[str], landscape: bool
         + (
             f'<rect x="{px + pill_w - 220}" y="{py - 22}" width="210" height="32" rx="8" fill="{COLORS["yellow"]}" stroke="{COLORS["ink"]}" stroke-width="3"/>'
             f'<text x="{px + pill_w - 115}" y="{py - 1}" text-anchor="middle" fill="{COLORS["ink"]}" '
-            f'font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="800">{esc(truncate(hl_note.lstrip(" · "), 22))}</text>'
-            if highlight_words
+            f'font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="800">{esc(truncate(hl_note, 22))}</text>'
+            if clean_hl
             else ""
         )
         + "</g>"
