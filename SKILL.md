@@ -47,20 +47,23 @@ Produce `30fps` 2D hand-drawn graph-paper explainer videos in either **vertical 
 
 **Additional audio check:** If the user chose **"kirim file voice-over sendiri"** but has not yet attached/specified the `.mp3` / `.wav` path, ask for the audio file and wait before entering the Production Recipe (you may still draft the storyboard for confirmation if the script is already final).
 
-## Storyboard Gate (STOP & Confirm Until Fix)
+## Storyboard Gate — Dedicated Storyboard Artist (STOP & Confirm Until Fix)
 
 **Once the final script (provided or ACC'd), format (`9:16` or `16:9`), and voice-over source are confirmed, DO NOT scaffold files, write Remotion code, or spend ElevenLabs credits yet.**
 
-1. **Present a complete scene-by-scene Storyboard** covering 100% of the narration script (if the user already supplied an audio file, you may run read-only `ffprobe` to align estimated durations to the real audio length). Use a clean Markdown table with these required columns:
-   - `#` & **Scene ID**
-   - **Tipe Scene** (built-in: `shelf_hook`, `stamp_reveal`, `compare_bars`, `pivot_chip`, `curtain_teaser`, `growth_payoff`, `outro_cta` — or `custom: <nama>` with layout note)
-   - **Est. Durasi**
-   - **Narasi / Caption** (exact script beat + highlighted punch words)
-   - **Visual & Properti** (specific GPU/CPU models, banners, stamps, metrics, `9:16` vs `16:9` layout — no brown shelf line, no stickman in outro)
-   - **Transisi & SFX**
-2. **STOP and ask the user explicitly:** apakah storyboard ini sudah **fix** untuk dipakai, atau ada scene/visual/teks yang ingin direvisi dulu?
-3. **Revision loop:** If the user requests any change, update the storyboard and present the revised version, then **STOP again** for confirmation. Repeat until the user explicitly confirms the storyboard is **fix / ACC / lanjut**.
-4. **Only proceed to Production Recipe below after explicit Storyboard confirmation.**
+1. **Dispatch the dedicated `storyboard-artist` subagent**:
+   - Read [agents/storyboard-artist.md](./agents/storyboard-artist.md) inside this skill.
+   - Register and launch `storyboard-artist` (`define_subagent` with `Name: "storyboard-artist"`, `EnableWriteTools: false`, `SystemPrompt` from `agents/storyboard-artist.md`, then `invoke_subagent`). Pass the final script, format (`9:16` or `16:9`), `showCaptions` preference, optional read-only `ffprobe` audio duration (if user already supplied an audio file), and the path to [references/scene-catalog.md](./references/scene-catalog.md).
+   - Keep the subagent's `conversationId` for all revision rounds. *(If the runtime does not expose subagent tools, follow `agents/storyboard-artist.md` directly.)*
+2. **Render the Visual Sketch Storyboard Board (HTML/SVG on `#eee8dd` graph paper)**:
+   - Save the Storyboard Artist's JSON response to `<scratch>/storyboard.json` and run:
+     ```powershell
+     python "C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\scripts\render_storyboard.py" --input "<scratch>/storyboard.json" --output "<scratch>/storyboard.html" --mode inline --print-markdown
+     ```
+   - Save the generated HTML into the artifact directory using the native `write_file` tool (with `ArtifactMetadata: { UserFacing: true, RequestFeedback: false }`) and embed it inline in chat via `<agent-embed src="file:///<artifact_path>/storyboard.html"></agent-embed>` together with the concise scene-by-scene Markdown table.
+3. **STOP and ask the user explicitly:** apakah storyboard `v<N>` ini sudah **fix** untuk dipakai, atau ada scene/visual/teks yang ingin direvisi dulu?
+4. **Revision loop:** On any revision feedback, message the **same `storyboard-artist` subagent** (`send_message` with its `conversationId`) to produce `v2`, `v3`, ..., re-render the visual HTML board, present the updated preview + table, and **STOP again** until the user explicitly confirms **fix / ACC / lanjut**.
+5. **Only proceed to Production Recipe below after explicit Storyboard confirmation** (archive the finalized `storyboard.json` and `storyboard.html` inside `<target-project-dir>\storyboard\` once scaffolded).
 
 ## Production Recipe
 
@@ -132,7 +135,7 @@ Follow these steps in order once the **Storyboard is confirmed fix**:
 | Aspect | Value / File |
 |---|---|
 | Required intake (4 items) | 1. Topik · 2. Script (kirim atau minta buatin draft + ACC) · 3. Format (`9:16` Reels vs `16:9` Long) · 4. VO source (ElevenLabs API vs user audio) |
-| Storyboard gate (mandatory) | Present full scene-by-scene storyboard table & loop revisions until user confirms **fix** before scaffolding, ElevenLabs, or coding |
+| Storyboard Artist & board | Subagent [agents/storyboard-artist.md](./agents/storyboard-artist.md) + `python "...\scripts\render_storyboard.py"` → visual HTML/SVG board + table; loop revisions via `send_message` until **fix** |
 | Master template | `C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\assets\template` |
 | Scaffold script | `powershell -File "...\scripts\scaffold_video.ps1" -TargetDir "<dir>" -Format "9:16\|16:9" [-NoCaptions]` |
 | ElevenLabs TTS script | `python "...\scripts\elevenlabs_tts.py" <quota\|voices\|models\|plan\|generate --approve>` (voice tetap `XA3P1cj7XJexe6Zq0ATX`; model dipilih user dari hasil `models`) |
@@ -150,7 +153,7 @@ Follow these steps in order once the **Storyboard is confirmed fix**:
 |---|---|
 | Assuming `9:16` Reels or uploaded audio on bare `/creating-sketch-explainer-reels` | STOP at the Intake Gate and ask all 4 items (topik, script/buatin draft, `9:16` vs `16:9`, ElevenLabs vs own VO) |
 | Scaffolding or calling ElevenLabs on an unapproved draft script | When user asks you to draft the script from a topic, present the draft and STOP until user gives explicit ACC before moving to Storyboard |
-| Skipping storyboard confirmation or starting to scaffold/code right after script is ready | Always present the complete scene-by-scene storyboard table first and STOP (looping revisions if needed) until user explicitly confirms it is **fix** |
+| Skipping the Storyboard Artist or visual board, or starting to scaffold/code right after script is ready | Always dispatch `storyboard-artist` (`agents/storyboard-artist.md`), render the visual HTML/SVG board via `render_storyboard.py`, and STOP (looping revisions via `send_message`) until user confirms **fix** |
 | Running `elevenlabs_tts.py plan` with a guessed model or `generate --approve` right away | Fetch live `models` first and ask which `model_id` the user wants (voice stays `XA3P1cj7XJexe6Zq0ATX`); then run `plan` (0 credits), show cost summary, and wait for explicit approval |
 | Rendering `ExplainerReel` for a 16:9 video or placing 16:9 graphics at `y > 880px` | Pass `-Format "16:9"`, render `ExplainerLong`, and keep stage inside `y = 45–880px` above bottom `CaptionPill` |
 | Running `npm install` inside a `Vid <N>` or `Long <N>` folder | Skip per-video `npm install` — `G:\Code\Slop Reels\node_modules` is shared across all projects |

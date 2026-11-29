@@ -7,7 +7,9 @@ Agent skill + bundled Remotion template untuk membuat video explainer 2D bergaya
 
 ## Isi Repository
 
-- `SKILL.md` — Instruksi utama skill (Intake Gate 4 pertanyaan wajib, optional script draft + ACC, Storyboard Gate wajib konfirmasi/revisi sampai fix, alur ElevenLabs 2-tahap aman kredit, layout & QA invariants)
+- `SKILL.md` — Instruksi utama skill (Intake Gate 4 pertanyaan wajib, optional script draft + ACC, Storyboard Gate lewat subagent Storyboard Artist + papan visual HTML/SVG sampai fix, alur ElevenLabs 2-tahap aman kredit, layout & QA invariants)
+- `agents/storyboard-artist.md` — Role prompt subagent **Storyboard Artist** khusus (pacing beat, variasi scene, metafora visual, layout `9:16`/`16:9`, output `storyboard.json` + custom SVG)
+- `scripts/render_storyboard.py` — Generator papan storyboard visual HTML/SVG interaktif di kertas kotak-kotak `#eee8dd` (mode `inline` filmstrip untuk chat & `standalone` grid) + tabel Markdown
 - `references/scene-catalog.md` — Spesifikasi 7 scene bawaan, katalog desain GPU & CPU, safe zone `9:16` / `16:9`, dan aturan audio
 - `scripts/scaffold_video.ps1` — Generator proyek Remotion dari template (`-Format "9:16" | "16:9"`, `-NoCaptions`, shared `node_modules`)
 - `scripts/elevenlabs_tts.py` — Integrasi ElevenLabs API (`/with-timestamps`) dengan voice default `XA3P1cj7XJexe6Zq0ATX`, pilihan model live (`models`), simulasi biaya 0 kredit (`plan`), dan generasi `voiceover.mp3` + `words.json` (`generate --approve`)
