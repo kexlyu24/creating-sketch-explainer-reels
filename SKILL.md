@@ -23,26 +23,33 @@ Produce `30fps` 2D hand-drawn graph-paper explainer videos in either **vertical 
 
 ## Required Intake Gate (STOP Before Building)
 
-**Before scaffolding, calling any API, or writing code, confirm ALL THREE required inputs:**
-1. **Script narasi lengkap** (full narration text or file path)
-2. **Format video**: **Reels / Shorts (`9:16`, `1080×1920`)** OR **Long Video (`16:9`, `1920×1080`)**
-3. **Sumber voice-over**: **Generate pakai ElevenLabs API** OR **kirim/pakai file voice-over sendiri** (`.mp3` / `.wav`)
+**Before scaffolding, calling ElevenLabs, or writing Remotion code, confirm ALL FOUR intake items:**
+1. **Topik video** *(otomatis dianggap terpenuhi jika user sudah mengirim script narasi lengkap)*
+2. **Script narasi lengkap** — sudah ada dari user (paste teks / path file) **ATAU** user minta dibuatkan draft dulu dari topiknya
+3. **Format video**: **Reels / Shorts (`9:16`, `1080×1920`)** OR **Long Video (`16:9`, `1920×1080`)**
+4. **Sumber voice-over**: **Generate pakai ElevenLabs API** OR **kirim/pakai file voice-over sendiri** (`.mp3` / `.wav`)
 
-**Condition:** If ANY of the 3 inputs above is missing — including when the user sends ONLY `/creating-sketch-explainer-reels` with no additional text:
-- **STOP immediately.** Do NOT scaffold files, do NOT invent a script, do NOT assume `9:16` or `16:9`, and do NOT assume ElevenLabs or uploaded audio.
+**Condition 1 — Missing intake items (including bare `/creating-sketch-explainer-reels`):**
+- **STOP immediately.** Do NOT scaffold files, do NOT invent a script unasked, do NOT assume `9:16` or `16:9`, and do NOT assume ElevenLabs or uploaded audio.
 - Reply concisely in the user's language (**use concise Indonesian by default** on a bare `/creating-sketch-explainer-reels` invocation).
-- If some inputs were already provided, briefly acknowledge them and ask **only for the missing item(s)**. On a bare `/creating-sketch-explainer-reels`, ask all 3 items using this exact checklist:
-  1. **Script narasi** — scriptnya mana? (paste langsung atau kirim path filenya)
-  2. **Format video** — mau bikin **Reels / Shorts (`9:16`)** atau **Long Video (`16:9`)**? *(Untuk `16:9`, caption pill otomatis di bawah seperti subtitle YouTube — beri tahu juga kalau mau tanpa caption.)*
-  3. **Voice-over** — mau **generate pakai ElevenLabs** atau **kirim file voice-over sendiri** (`.mp3` / `.wav`)?
+- If some inputs were already provided (e.g., user already pasted a full script), briefly acknowledge them (do NOT re-ask the topic if a full script is already given) and ask **only for the missing item(s)**. On a bare `/creating-sketch-explainer-reels`, ask all 4 items using this exact checklist:
+  1. **Topik video** — mau bahas topik apa?
+  2. **Script narasi** — sudah punya scriptnya (paste langsung / kirim path file), atau mau dibantu buatin draft dulu dari topiknya?
+  3. **Format video** — mau bikin **Reels / Shorts (`9:16`)** atau **Long Video (`16:9`)**? *(Untuk `16:9`, caption pill otomatis di bawah seperti subtitle YouTube — beri tahu juga kalau mau tanpa caption.)*
+  4. **Voice-over** — mau **generate pakai ElevenLabs** atau **kirim file voice-over sendiri** (`.mp3` / `.wav`)?
   *(Opsional: beri tahu jika ingin ganti folder tujuan atau backsound bawaan; default otomatis `G:\Code\Slop Reels\Vid <N>` untuk 9:16 dan `G:\Code\Slop Reels\Long <N>` untuk 16:9.)*
-- **Wait for the user's reply** before executing Step 1 below.
+- **Wait for the user's reply** before proceeding.
+
+**Condition 2 — User has no script yet and asks you to draft one from the topic (Script ACC Gate):**
+- Make sure **topik** and **format (`9:16` vs `16:9`)** are known first (pacing: `9:16` Reels ~45–60s / ~95–130 spoken words; `16:9` Long Video follows user's requested target duration, or ask target duration/language if unclear).
+- Write a clean, conversational, fact-checked draft voice-over script (include estimated duration & word count) and present it to the user.
+- **STOP AND WAIT FOR EXPLICIT SCRIPT APPROVAL (ACC)** before scaffolding the Remotion project, calling ElevenLabs (`models`/`plan`/`generate`), or writing scene code. Never run ElevenLabs or build scenes from an unapproved draft.
 
 **Additional audio check:** If the user chose **"kirim file voice-over sendiri"** but has not yet attached/specified the `.mp3` / `.wav` path, ask for the audio file and wait before building scenes.
 
 ## Production Recipe
 
-Follow these steps in order once all 3 intake decisions (script, format, voice-over source) are confirmed:
+Follow these steps in order once the final script (provided or ACC'd), format, and voice-over source are confirmed:
 
 ### 1. Scaffold from the bundled template (never build from scratch)
 - Default target folder if unspecified:
@@ -109,7 +116,7 @@ Follow these steps in order once all 3 intake decisions (script, format, voice-o
 
 | Aspect | Value / File |
 |---|---|
-| Required intake (3 items) | 1. Narration script · 2. Format (`9:16` Reels vs `16:9` Long) · 3. VO source (ElevenLabs API vs user audio) |
+| Required intake (4 items) | 1. Topik · 2. Script (kirim atau minta buatin draft + ACC) · 3. Format (`9:16` Reels vs `16:9` Long) · 4. VO source (ElevenLabs API vs user audio) |
 | Master template | `C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\assets\template` |
 | Scaffold script | `powershell -File "...\scripts\scaffold_video.ps1" -TargetDir "<dir>" -Format "9:16\|16:9" [-NoCaptions]` |
 | ElevenLabs TTS script | `python "...\scripts\elevenlabs_tts.py" <quota\|voices\|models\|plan\|generate --approve>` (voice tetap `XA3P1cj7XJexe6Zq0ATX`; model dipilih user dari hasil `models`) |
@@ -125,8 +132,8 @@ Follow these steps in order once all 3 intake decisions (script, format, voice-o
 
 | Mistake / Rationalization | Fix |
 |---|---|
-| Assuming `9:16` Reels or uploaded audio on bare `/creating-sketch-explainer-reels` | STOP at the Intake Gate and ask all 3 items (script, `9:16` vs `16:9`, ElevenLabs vs own VO) |
-| Scaffolding or writing a dummy script when user only gave a topic or partial inputs | Wait until script + format + VO source are ALL confirmed; ask only for what's missing |
+| Assuming `9:16` Reels or uploaded audio on bare `/creating-sketch-explainer-reels` | STOP at the Intake Gate and ask all 4 items (topik, script/buatin draft, `9:16` vs `16:9`, ElevenLabs vs own VO) |
+| Scaffolding or calling ElevenLabs on an unapproved draft script | When user asks you to draft the script from a topic, present the draft and STOP until user gives explicit ACC before scaffolding or running ElevenLabs |
 | Running `elevenlabs_tts.py plan` with a guessed model or `generate --approve` right away | Fetch live `models` first and ask which `model_id` the user wants (voice stays `XA3P1cj7XJexe6Zq0ATX`); then run `plan` (0 credits), show cost summary, and wait for explicit approval |
 | Rendering `ExplainerReel` for a 16:9 video or placing 16:9 graphics at `y > 880px` | Pass `-Format "16:9"`, render `ExplainerLong`, and keep stage inside `y = 45–880px` above bottom `CaptionPill` |
 | Running `npm install` inside a `Vid <N>` or `Long <N>` folder | Skip per-video `npm install` — `G:\Code\Slop Reels\node_modules` is shared across all projects |
