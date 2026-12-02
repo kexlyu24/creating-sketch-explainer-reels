@@ -12,7 +12,7 @@ Agent skill + bundled Remotion template untuk membuat video explainer 2D bergaya
 - `scripts/render_storyboard.py` — Generator papan storyboard visual HTML/SVG interaktif di kertas kotak-kotak `#eee8dd` (mode `inline` Big Split-Stage Viewer `220×390` / `520×292` dengan Prev/Next + mode `standalone` grid)
 - `references/scene-catalog.md` — Spesifikasi 7 scene bawaan, katalog desain GPU & CPU, safe zone `9:16` / `16:9`, dan aturan audio
 - `scripts/scaffold_video.ps1` — Generator proyek Remotion dari template (`-Format "9:16" | "16:9"`, `-NoCaptions`, shared `node_modules`)
-- `scripts/elevenlabs_tts.py` — Integrasi ElevenLabs API (`/with-timestamps`) dengan voice default `XA3P1cj7XJexe6Zq0ATX`, pilihan model live (`models`), simulasi biaya 0 kredit (`plan`), dan generasi `voiceover.mp3` + `words.json` (`generate --approve`)
+- `scripts/elevenlabs_tts.py` — Integrasi ElevenLabs API (`/with-timestamps`) dengan voice default **Liam** (`TX3LPaxmHKxFdv7VOQHJ`), cek saldo kredit akun live & pilihan model (`models`), simulasi biaya dry-run (`plan`), dan generasi `voiceover.mp3` + `words.json` (`generate --approve`)
 - `assets/template/` — Template Remotion lengkap (7 scene responsif `9:16`/`16:9`, katalog GPU/CPU, BGM & SFX bawaan)
 
 ## Instalasi Skill

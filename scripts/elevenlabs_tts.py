@@ -1,11 +1,11 @@
 """Credit-safe ElevenLabs TTS generator with word-level timestamps for Sketch Explainer videos.
 
 Workflow (never spends credits unasked):
-  1. Free inspection:
+  1. Free inspection (read-only, no credits deducted):
        python elevenlabs_tts.py quota
        python elevenlabs_tts.py voices [--search TEXT]
        python elevenlabs_tts.py models
-  2. Dry-run cost & chunk plan (spends 0 credits):
+  2. Dry-run cost & chunk plan (read-only, no credits deducted):
        python elevenlabs_tts.py plan --project <dir> --script <file.txt> [--voice <name-or-id>] [--model <id>]
   3. Generate ONLY after explicit user confirmation:
        python elevenlabs_tts.py generate --project <dir> --approve
@@ -22,7 +22,7 @@ API key lookup order:
   4. <skill_dir>/.env
 
 Optional overrides in env / .env:
-  ELEVENLABS_VOICE_ID   Override voice ID or name (default: XA3P1cj7XJexe6Zq0ATX)
+  ELEVENLABS_VOICE_ID   Override voice ID or name (default: TX3LPaxmHKxFdv7VOQHJ — Liam)
   ELEVENLABS_MODEL_ID   Override model ID (default: eleven_multilingual_v2)
 """
 
@@ -47,7 +47,8 @@ if hasattr(sys.stdout, "reconfigure"):
 
 API_BASE = "https://api.elevenlabs.io"
 SAMPLE_RATE = 48000
-DEFAULT_VOICE_ID = "XA3P1cj7XJexe6Zq0ATX"
+DEFAULT_VOICE_ID = "TX3LPaxmHKxFdv7VOQHJ"
+DEFAULT_VOICE_NAME = "Liam - Energetic, Social Media Creator"
 DEFAULT_MODEL = "eleven_multilingual_v2"
 DEFAULT_OUTPUT_FORMAT = "mp3_44100_128"
 DEFAULT_MAX_CHARS = 2400
@@ -113,12 +114,12 @@ def require_api_key(project_dir: Path | None = None) -> str:
     return key
 
 
-def api_request(
+def api_request_with_headers(
     method: str,
     path: str,
     project_dir: Path | None = None,
     **kwargs: Any,
-) -> Any:
+) -> tuple[Any, Any]:
     resp = requests.request(
         method,
         API_BASE + path,
@@ -132,23 +133,169 @@ def api_request(
         except ValueError:
             detail = resp.text
         sys.exit(f"ElevenLabs API error {resp.status_code} on {path}: {detail}")
-    return resp.json()
+    return resp.json(), resp.headers
+
+
+def api_request(
+    method: str,
+    path: str,
+    project_dir: Path | None = None,
+    **kwargs: Any,
+) -> Any:
+    data, _ = api_request_with_headers(method, path, project_dir=project_dir, **kwargs)
+    return data
+
+
+def _to_int(val: Any) -> int | None:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return None
 
 
 def fetch_voices(project_dir: Path | None = None) -> list[dict[str, Any]]:
     return api_request("GET", "/v1/voices", project_dir=project_dir).get("voices", [])
 
 
-def fetch_subscription(project_dir: Path | None = None) -> tuple[dict[str, Any], int, str]:
-    sub = api_request("GET", "/v1/user/subscription", project_dir=project_dir)
-    limit = int(sub.get("character_limit", 0))
-    used = int(sub.get("character_count", 0))
-    left = max(0, limit - used)
-    reset_unix = sub.get("next_character_count_reset_unix") or 0
+def parse_subscription_info(sub: dict[str, Any]) -> dict[str, Any]:
+    """Parse ElevenLabs subscription payload defensively without falsely returning 0 when unreported."""
+    tier = str(sub.get("tier") or sub.get("status") or "unknown")
+    limit = _to_int(sub.get("character_limit"))
+    if limit is None:
+        limit = _to_int(sub.get("credit_limit"))
+    if limit is None:
+        limit = _to_int(sub.get("credits_limit"))
+
+    used = _to_int(sub.get("character_count"))
+    if used is None:
+        used = _to_int(sub.get("credits_used"))
+    if used is None:
+        used = _to_int(sub.get("credit_count"))
+
+    explicit_left = _to_int(sub.get("remaining_credits"))
+    if explicit_left is None:
+        explicit_left = _to_int(sub.get("character_remaining"))
+    if explicit_left is None:
+        explicit_left = _to_int(sub.get("credits_remaining"))
+
+    reset_unix = (
+        _to_int(sub.get("next_character_count_reset_unix"))
+        or _to_int(sub.get("next_reset_unix"))
+        or 0
+    )
     reset_date = (
         time.strftime("%Y-%m-%d", time.localtime(reset_unix)) if reset_unix else "unknown"
     )
-    return sub, left, reset_date
+    can_extend = bool(
+        sub.get("can_extend_character_limit") or sub.get("allowed_to_extend_character_limit")
+    )
+    max_ext = sub.get("max_credit_limit_extension")
+    if max_ext is None:
+        max_ext = sub.get("max_character_limit_extension")
+    has_overage = (
+        can_extend
+        or (isinstance(max_ext, str) and max_ext.lower() == "unlimited")
+        or ((_to_int(max_ext) or 0) > 0)
+    )
+
+    if limit is not None and limit > 0:
+        used_val = used or 0
+        left = explicit_left if explicit_left is not None else max(0, limit - used_val)
+        status = "ok"
+    elif explicit_left is not None:
+        used_val = used
+        left = max(0, explicit_left)
+        status = "ok_remaining_only"
+    elif has_overage:
+        used_val = used or 0
+        left = None
+        status = "overage_only"
+    else:
+        used_val = used
+        left = None
+        status = "unreported"
+
+    return {
+        "status": status,
+        "tier": tier,
+        "used": used_val,
+        "limit": limit,
+        "left": left,
+        "reset_date": reset_date,
+        "raw": sub,
+        "error": None,
+    }
+
+
+def fetch_subscription_info(project_dir: Path | None = None) -> dict[str, Any]:
+    """Fetch subscription/credit info with /v1/user fallback; never crashes on scoped keys."""
+    first_error: str | None = None
+    try:
+        sub = api_request("GET", "/v1/user/subscription", project_dir=project_dir)
+        if isinstance(sub, dict):
+            return parse_subscription_info(sub)
+    except (SystemExit, requests.RequestException) as exc:
+        first_error = str(exc)
+
+    try:
+        user = api_request("GET", "/v1/user", project_dir=project_dir)
+        if isinstance(user, dict) and isinstance(user.get("subscription"), dict):
+            return parse_subscription_info(user["subscription"])
+    except (SystemExit, requests.RequestException) as exc:
+        if not first_error:
+            first_error = str(exc)
+
+    return {
+        "status": "unavailable",
+        "tier": "unknown",
+        "used": None,
+        "limit": None,
+        "left": None,
+        "reset_date": "unknown",
+        "raw": None,
+        "error": first_error or "Unknown subscription error",
+    }
+
+
+def format_credit_summary(info: dict[str, Any]) -> str:
+    status = info.get("status")
+    tier = info.get("tier", "unknown")
+    reset = info.get("reset_date", "unknown")
+    if status == "ok":
+        return (
+            f"{info['left']:,} / {info['limit']:,} credits remaining "
+            f"({info['used']:,} used, plan: {tier}, resets {reset})"
+        )
+    if status == "ok_remaining_only":
+        return f"{info['left']:,} credits remaining (plan: {tier}, resets {reset})"
+    if status == "overage_only":
+        return (
+            f"Usage-based / overage billing active "
+            f"({info['used']:,} credits used, plan: {tier}, resets {reset})"
+        )
+    if status == "unreported":
+        used_str = f"{info['used']:,}" if info.get("used") is not None else "unknown"
+        return (
+            f"Not reported by API (character_limit=0, used: {used_str}, plan: {tier})"
+        )
+    err = str(info.get("error") or "unknown error")
+    low = err.lower()
+    if "missing_permissions" in low or "user_read" in low or "error 401" in low or "error 403" in low:
+        return (
+            "Unavailable — API key lacks user_read permission "
+            "(TTS generation can still work; enable User -> Read on your ElevenLabs API key to show live credits)"
+        )
+    return f"Unavailable ({err})"
+
+
+def fetch_subscription(project_dir: Path | None = None) -> tuple[dict[str, Any], int, str]:
+    info = fetch_subscription_info(project_dir)
+    if info["status"] == "unavailable":
+        sys.exit(str(info["error"]))
+    left = info["left"] if info["left"] is not None else 0
+    return info["raw"] or {}, left, info["reset_date"]
 
 
 def resolve_voice(query: str | None, project_dir: Path | None = None) -> tuple[str, str]:
@@ -470,12 +617,10 @@ def interpolate_missing_words(words: list[dict[str, Any]], total_duration_sec: f
 
 def cmd_quota(args: argparse.Namespace) -> None:
     project_dir = Path(args.project).resolve() if args.project else None
-    sub, left, reset = fetch_subscription(project_dir)
-    print(
-        f'Plan {sub.get("tier", "unknown")}: '
-        f'{int(sub.get("character_count", 0)):,} / {int(sub.get("character_limit", 0)):,} chars used, '
-        f"{left:,} left (resets {reset})"
-    )
+    info = fetch_subscription_info(project_dir)
+    if info["status"] == "unavailable":
+        sys.exit(f"Account credits: {format_credit_summary(info)}")
+    print(f"Account credits: {format_credit_summary(info)}")
 
 
 def cmd_voices(args: argparse.Namespace) -> None:
@@ -528,6 +673,9 @@ def format_model_row(m: dict[str, Any]) -> str:
 
 def cmd_models(args: argparse.Namespace) -> None:
     project_dir = Path(args.project).resolve() if args.project else None
+    credit_info = fetch_subscription_info(project_dir)
+    print(f"Account credits: {format_credit_summary(credit_info)}")
+    print(f"Default voice  : {DEFAULT_VOICE_NAME} ({DEFAULT_VOICE_ID})\n")
     models = api_request("GET", "/v1/models", project_dir=project_dir)
     tts_models = [m for m in models if m.get("can_do_text_to_speech")]
     for m in tts_models:
@@ -553,7 +701,13 @@ def cmd_plan(args: argparse.Namespace) -> None:
 
     if args.offline_dry_run:
         voice_id = args.voice or old_plan.get("voice_id") or DEFAULT_VOICE_ID
-        voice_name = voice_id
+        voice_name = (
+            DEFAULT_VOICE_NAME
+            if voice_id == DEFAULT_VOICE_ID
+            else old_plan.get("voice_name", voice_id)
+            if voice_id == old_plan.get("voice_id")
+            else voice_id
+        )
     elif args.voice:
         voice_id, voice_name = resolve_voice(args.voice, project_dir)
     elif old_plan.get("voice_id"):
@@ -622,11 +776,13 @@ def cmd_plan(args: argparse.Namespace) -> None:
     pending = [c for c in chunks if not is_chunk_cached(project_dir, c, chunk_cache_key(plan, c))]
     billable_chars = sum(c["chars"] for c in pending)
     total_chars = sum(c["chars"] for c in chunks)
-    est_credits = (
-        billable_chars * (0.5 if model_id.startswith(HALF_PRICE_PREFIXES) else 1.0)
-        if args.offline_dry_run
-        else estimate_credits(model_id, billable_chars, project_dir)
-    )
+    if args.offline_dry_run:
+        rate = 0.5 if model_id.startswith(HALF_PRICE_PREFIXES) else 1.0
+        est_credits = billable_chars * rate
+        total_est_credits = total_chars * rate
+    else:
+        est_credits = estimate_credits(model_id, billable_chars, project_dir)
+        total_est_credits = estimate_credits(model_id, total_chars, project_dir)
 
     print(f"PLAN SAVED -> {p_path}")
     print(f"Plan hash  : {plan['plan_hash']}")
@@ -638,16 +794,27 @@ def cmd_plan(args: argparse.Namespace) -> None:
         status = "NEW   " if c in pending else "CACHED"
         preview = c["text"].replace("\n", " ")[:72]
         print(f"  [{status}] #{c['index']:02d} ({c['chars']:4d} chars) {preview}...")
-    print(f"\nTotal script chars : {total_chars:,}")
-    print(f"Billable chars     : {billable_chars:,}  (~{est_credits:,.0f} credits)")
+    print(f"\nTotal script chars : {total_chars:,}  (~{total_est_credits:,.0f} credits full script)")
+    if billable_chars > 0:
+        print(f"Billable chars     : {billable_chars:,}  (~{est_credits:,.0f} credits to generate)")
+    else:
+        print("Billable chars     : 0  (all chunks already cached; no new TTS call needed)")
+
     if not args.offline_dry_run:
-        try:
-            _, left, reset = fetch_subscription(project_dir)
-            print(f"Account quota left : {left:,} chars (resets {reset})")
-        except SystemExit as exc:
-            print(f"(Quota unavailable: {exc})")
+        credit_info = fetch_subscription_info(project_dir)
+        print(f"Account credits    : {format_credit_summary(credit_info)}")
+        left = credit_info.get("left")
+        if left is not None and billable_chars > 0:
+            est_remaining = left - round(est_credits)
+            print(f"Est. after run     : ~{max(0, est_remaining):,} credits remaining")
+            if est_credits > left:
+                print(
+                    f"[WARNING] Estimated cost (~{est_credits:,.0f} credits) "
+                    f"exceeds remaining account credits ({left:,})!"
+                )
+
     print(
-        "\nNothing generated yet (0 credits spent). "
+        "\nDRY-RUN ONLY — audio not generated yet; no credits deducted.\n"
         "Ask user to confirm, then run:\n"
         f'  python "{Path(__file__).resolve()}" generate --project "{project_dir}" '
         f'--approve --plan-hash {plan["plan_hash"]}'
@@ -676,6 +843,9 @@ def cmd_generate(args: argparse.Namespace) -> None:
     cdir = cache_dir_for(project_dir)
     cdir.mkdir(parents=True, exist_ok=True)
     chunks: list[dict[str, Any]] = plan["chunks"]
+    generated_chunks = 0
+    actual_billed_credits = 0
+    has_billed_header = False
 
     for i, chunk in enumerate(chunks):
         key = chunk_cache_key(plan, chunk)
@@ -698,13 +868,19 @@ def cmd_generate(args: argparse.Namespace) -> None:
             body["next_text"] = chunks[i + 1]["text"][:400]
 
         print(f"Chunk #{chunk['index']:02d}: generating {chunk['chars']} chars via ElevenLabs...", flush=True)
-        res = api_request(
+        res, headers = api_request_with_headers(
             "POST",
             f'/v1/text-to-speech/{plan["voice_id"]}/with-timestamps',
             project_dir=project_dir,
             params={"output_format": plan["output_format"]},
             json=body,
         )
+        generated_chunks += 1
+        cost_hdr = _to_int(headers.get("character-cost") if headers else None)
+        if cost_hdr is not None:
+            actual_billed_credits += cost_hdr
+            has_billed_header = True
+            print(f"Chunk #{chunk['index']:02d}: generated (billed: {cost_hdr:,} credits)", flush=True)
         stem = cdir / f"c{chunk['index']:03d}_{key}"
         stem.with_suffix(".mp3").write_bytes(base64.b64decode(res["audio_base64"]))
         stem.with_suffix(".json").write_text(
@@ -779,6 +955,10 @@ def cmd_generate(args: argparse.Namespace) -> None:
 
     print(f"DONE audio : {out_audio} ({total_duration_sec:.2f}s)")
     print(f"DONE words : {out_words} ({len(all_words)} words, {guessed} interpolated)")
+    if generated_chunks > 0 and has_billed_header:
+        print(f"Credits billed : {actual_billed_credits:,} credits")
+    credit_info = fetch_subscription_info(project_dir)
+    print(f"Account credits: {format_credit_summary(credit_info)}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -799,14 +979,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_plan = sub.add_parser(
         "plan",
-        help="Dry-run: split script, estimate characters & credits, save plan (spends 0 credits)",
+        help="Dry-run: split script, estimate characters & credits, save plan (no credits deducted)",
     )
     p_plan.add_argument("--project", default=".", help="Target Remotion project directory")
     p_plan.add_argument("--script", help="Path to UTF-8 text/markdown narration script file")
     p_plan.add_argument("--text", help="Inline narration script text")
     p_plan.add_argument(
         "--voice",
-        help=f"ElevenLabs voice name or voice_id (default: {DEFAULT_VOICE_ID})",
+        help=f"ElevenLabs voice name or voice_id (default: {DEFAULT_VOICE_ID} — Liam)",
     )
     p_plan.add_argument("--model", help=f"ElevenLabs model_id (default: {DEFAULT_MODEL})")
     p_plan.add_argument("--stability", type=float)

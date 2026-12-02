@@ -77,24 +77,24 @@ Follow these steps in order once the **Storyboard is confirmed fix**:
 ### 2. Prepare Voice-Over Audio & Timestamps
 
 - **Path A — ElevenLabs API (`scripts/elevenlabs_tts.py`) — STRICT TWO-STEP CREDIT GATE:**
-  - **Default Voice ID (always use unless user explicitly asks for another voice):** `XA3P1cj7XJexe6Zq0ATX`.
+  - **Default Voice ID (always use unless user explicitly asks for another voice):** **Liam** (`TX3LPaxmHKxFdv7VOQHJ` — *Liam - Energetic, Social Media Creator*, `premade`, works on Free & Paid API tiers).
   - Script reads `ELEVENLABS_API_KEY` (plus optional overrides `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID`) from environment or `.env` (`<project>/.env`, `G:\Code\Slop Reels\.env`, or `<skill_dir>/.env`). If the key is missing, tell the user where to place `ELEVENLABS_API_KEY=...` and wait.
-  - **Model selection (always ask once API is connected, unless the user already specified a `model_id`):**
-    1. Run `models` (0 credits) to fetch the live TTS models available on the connected account:
+  - **Model selection + Live Credits Check (always run once API is connected, unless the user already specified a `model_id`):**
+    1. Run `models` (read-only, does not deduct credits — automatically fetches live account credits + available TTS models):
        ```powershell
        python "C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\scripts\elevenlabs_tts.py" models --project "<target-project-dir>"
        ```
-    2. Show the user the available models (`model_id`, nama model, dan tarif kredit per karakter) and **ask which model they want to use** (no need to ask about Voice ID — keep `XA3P1cj7XJexe6Zq0ATX`). Wait for their choice before running `plan`.
-  - Save the clean narration script to `<target-project-dir>\public\audio\script.txt`, then run **`plan` (0 credits spent)** with voice `XA3P1cj7XJexe6Zq0ATX` and the user's chosen `--model`:
+    2. Show the user their **live account credits** (`Account credits` from script output, e.g. `6,207 / 10,000 credits`, reset date — NEVER write a confusing `(0 Credit)` / `(0 kredit)` label!) along with the available models (`model_id`, nama model, tarif kredit/karakter), confirm voice default **Liam** (`TX3LPaxmHKxFdv7VOQHJ`), and **ask which model they want to use**. Wait for their choice before running `plan`.
+  - Save the clean narration script to `<target-project-dir>\public\audio\script.txt`, then run **`plan` (dry-run — no credits deducted)** with voice **Liam** (`TX3LPaxmHKxFdv7VOQHJ`) and the user's chosen `--model`:
     ```powershell
-    python "C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\scripts\elevenlabs_tts.py" plan --project "<target-project-dir>" --script "<target-project-dir>\public\audio\script.txt" --voice "XA3P1cj7XJexe6Zq0ATX" --model "<chosen-model-id>"
+    python "C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\scripts\elevenlabs_tts.py" plan --project "<target-project-dir>" --script "<target-project-dir>\public\audio\script.txt" --voice "TX3LPaxmHKxFdv7VOQHJ" --model "<chosen-model-id>"
     ```
-  - **STOP BEFORE SPENDING CREDITS:** Show the user the exact plan summary (voice, model, chunk count, total billable characters, estimated credits, remaining quota) and ask for explicit confirmation. **NEVER pass `--approve` until the user explicitly confirms.**
+  - **STOP BEFORE SPENDING CREDITS:** Show the user the exact plan summary (Voice **Liam**, Model, Chunk count, Total billable chars & estimated cost in credits, **Live remaining account credits** & reset date, and estimated remaining balance after run — state clearly *"dry-run, saldo belum terpotong"* instead of `(0 kredit)`) and ask for explicit confirmation. **NEVER pass `--approve` until the user explicitly confirms.**
   - After explicit confirmation, run `generate` with the exact `--plan-hash`:
     ```powershell
     python "C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\scripts\elevenlabs_tts.py" generate --project "<target-project-dir>" --approve --plan-hash <hash>
     ```
-    This writes `<target-project-dir>\public\audio\voiceover.mp3` AND `<target-project-dir>\public\audio\words.json` (exact word-level timestamps for 1:1 caption syncing).
+    This writes `<target-project-dir>\public\audio\voiceover.mp3` AND `<target-project-dir>\public\audio\words.json` (exact word-level timestamps for 1:1 caption syncing) and prints actual billed credits + updated remaining account credits.
 
 - **Path B — User-Supplied Voice-Over File:**
   - Copy the user's audio into `<target-project-dir>\public\audio\voiceover.<ext>`.
@@ -132,7 +132,7 @@ Follow these steps in order once the **Storyboard is confirmed fix**:
 | Storyboard Gate (fast HTML/SVG) | 1-step simple HTML/SVG sketch board with **Big Split-Stage Viewer** (`220×390` for `9:16`, `520×292` for `16:9`, Prev/Next + Safe Zone, no subagent/Remotion wait); loop revisions until **fix** |
 | Master template | `C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\assets\template` |
 | Scaffold script | `powershell -File "...\scripts\scaffold_video.ps1" -TargetDir "<dir>" -Format "9:16\|16:9" [-NoCaptions]` |
-| ElevenLabs TTS script | `python "...\scripts\elevenlabs_tts.py" <quota\|voices\|models\|plan\|generate --approve>` (voice tetap `XA3P1cj7XJexe6Zq0ATX`; model dipilih user dari hasil `models`) |
+| ElevenLabs TTS script | `python "...\scripts\elevenlabs_tts.py" <quota\|voices\|models\|plan\|generate --approve>` (voice default **Liam** `TX3LPaxmHKxFdv7VOQHJ`; `models` & `plan` tampilkan saldo kredit akun live) |
 | Default output folders | `9:16` → next `G:\Code\Slop Reels\Vid <N>` · `16:9` → next `G:\Code\Slop Reels\Long <N>` |
 | Compositions & FPS | `ExplainerReel` (`1080×1920`) · `ExplainerLong` (`1920×1080`) · **`30fps`** |
 | Caption placement | `9:16` top pill (`y = 300px`) · `16:9` bottom pill (`bottom = 44px`, toggle via `showCaptions: false`) |
@@ -149,7 +149,7 @@ Follow these steps in order once the **Storyboard is confirmed fix**:
 | Scaffolding or calling ElevenLabs on an unapproved draft script | When user asks you to draft the script from a topic, present the draft and STOP until user gives explicit ACC before moving to Storyboard |
 | Spawning a slow subagent, drawing overly intricate SVGs, running `remotion still`, or rendering tiny unreadable thumbnails at Storyboard Gate | Write a fast 1-step simple HTML/SVG sketch board directly using the **Big Split-Stage Viewer** (`220×390` for `9:16`, `520×292` for `16:9`, Prev/Next + Safe Zone) |
 | Skipping storyboard confirmation or starting to scaffold/code right after script is ready | Always present the Big-Stage HTML/SVG sketch storyboard + table first and STOP (looping revisions directly) until user confirms **fix** |
-| Running `elevenlabs_tts.py plan` with a guessed model or `generate --approve` right away | Fetch live `models` first and ask which `model_id` the user wants (voice stays `XA3P1cj7XJexe6Zq0ATX`); then run `plan` (0 credits), show cost summary, and wait for explicit approval |
+| Running `elevenlabs_tts.py plan` with a guessed model or `generate --approve` right away, or writing `(0 Credit)` instead of live account balance | Run `models` first to show **live account credits** + model options and ask which `model_id` the user wants (default voice **Liam** `TX3LPaxmHKxFdv7VOQHJ`); then run `plan` (dry-run), show cost + live remaining credits, and wait for explicit approval |
 | Rendering `ExplainerReel` for a 16:9 video or placing 16:9 graphics at `y > 880px` | Pass `-Format "16:9"`, render `ExplainerLong`, and keep stage inside `y = 45–880px` above bottom `CaptionPill` |
 | Running `npm install` inside a `Vid <N>` or `Long <N>` folder | Skip per-video `npm install` — `G:\Code\Slop Reels\node_modules` is shared across all projects |
 | Drawing a stickman / cartoon person in the ending | Never put `StickFigure` or people in the outro; use product + clean CTA banner/stamp |
