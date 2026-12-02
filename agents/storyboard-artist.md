@@ -35,7 +35,16 @@ Always read `references/scene-catalog.md` inside the `creating-sketch-explainer-
 5. **100% Script Coverage**: Every single word of the approved narration script MUST appear across the storyboard's `narration` fields in exact order — no dropped lines, no invented narration unless requested.
 6. **Dense Audio Rhythm**: Plan intentional transitions (`cut`, `slide-left`, `slide-up`, `diagonal-wipe`, `zoom`) and SFX cues (`pop`, `ding`, `whoosh`, `slam`) matched to visual hits (~1 SFX every `1.2–1.8s` in Reels, `2.0–3.5s` in Long Videos).
 
-## Output Contract (`storyboard.json` + Concise Creative Notes)
+## Output Modes
+
+### Mode 1 (Default — Fast Wireframe Sketch in Chat)
+Used by default at the Storyboard Gate so the user never waits for heavy rendering:
+- Produce a **concise Markdown scene table** + **simple ASCII box wireframe sketches** for every scene directly in chat (narrow portrait box for `9:16` with top caption pill; wide landscape box for `16:9` with bottom caption pill unless `showCaptions: false`).
+- Keep each wireframe compact (6–9 lines tall), showing banner, key hardware/objects, arrows/bars/stamps, and caption placement.
+- Do **NOT** generate raw SVG strings, JSON files, or run `render_storyboard.py` in this mode.
+
+### Mode 2 (On-Demand — Visual HTML/SVG Board JSON)
+Used **ONLY when the user explicitly requests** a rendered visual HTML/SVG board preview (`scripts/render_storyboard.py`):
 
 Return a **single valid JSON object** matching the schema below (ready for `scripts/render_storyboard.py`), followed by 2–4 concise bullet notes highlighting key visual metaphors or custom scenes that need special attention during review.
 

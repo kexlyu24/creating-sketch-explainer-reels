@@ -47,23 +47,31 @@ Produce `30fps` 2D hand-drawn graph-paper explainer videos in either **vertical 
 
 **Additional audio check:** If the user chose **"kirim file voice-over sendiri"** but has not yet attached/specified the `.mp3` / `.wav` path, ask for the audio file and wait before entering the Production Recipe (you may still draft the storyboard for confirmation if the script is already final).
 
-## Storyboard Gate — Dedicated Storyboard Artist (STOP & Confirm Until Fix)
+## Storyboard Gate — Fast Wireframe Sketch First (STOP & Confirm Until Fix)
 
-**Once the final script (provided or ACC'd), format (`9:16` or `16:9`), and voice-over source are confirmed, DO NOT scaffold files, write Remotion code, or spend ElevenLabs credits yet.**
+**Once the final script (provided or ACC'd), format (`9:16` or `16:9`), and voice-over source are confirmed, DO NOT scaffold files, write Remotion code, run any render script, spawn a subagent, or spend ElevenLabs credits yet.**
 
-1. **Dispatch the dedicated `storyboard-artist` subagent**:
-   - Read [agents/storyboard-artist.md](./agents/storyboard-artist.md) inside this skill.
-   - Register and launch `storyboard-artist` (`define_subagent` with `Name: "storyboard-artist"`, `EnableWriteTools: false`, `SystemPrompt` from `agents/storyboard-artist.md`, then `invoke_subagent`). Pass the final script, format (`9:16` or `16:9`), `showCaptions` preference, optional read-only `ffprobe` audio duration (if user already supplied an audio file), and the path to [references/scene-catalog.md](./references/scene-catalog.md).
-   - Keep the subagent's `conversationId` for all revision rounds. *(If the runtime does not expose subagent tools, follow `agents/storyboard-artist.md` directly.)*
-2. **Render the Visual Sketch Storyboard Board (HTML/SVG on `#eee8dd` graph paper)**:
-   - Save the Storyboard Artist's JSON response to `<scratch>/storyboard.json` and run:
-     ```powershell
-     python "C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\scripts\render_storyboard.py" --input "<scratch>/storyboard.json" --output "<scratch>/storyboard.html" --mode inline --print-markdown
-     ```
-   - Save the generated HTML into the artifact directory using the native `write_file` tool (with `ArtifactMetadata: { UserFacing: true, RequestFeedback: false }`) and embed it inline in chat via `<agent-embed src="file:///<artifact_path>/storyboard.html"></agent-embed>` together with the concise scene-by-scene Markdown table.
-3. **STOP and ask the user explicitly:** apakah storyboard `v<N>` ini sudah **fix** untuk dipakai, atau ada scene/visual/teks yang ingin direvisi dulu?
-4. **Revision loop:** On any revision feedback, message the **same `storyboard-artist` subagent** (`send_message` with its `conversationId`) to produce `v2`, `v3`, ..., re-render the visual HTML board, present the updated preview + table, and **STOP again** until the user explicitly confirms **fix / ACC / lanjut**.
-5. **Only proceed to Production Recipe below after explicit Storyboard confirmation** (archive the finalized `storyboard.json` and `storyboard.html` inside `<target-project-dir>\storyboard\` once scaffolded).
+1. **Present an INSTANT Simple Wireframe Storyboard directly in chat** (no Python/HTML render, no `remotion still`, no subagent wait — respond in seconds!):
+   - Follow the storytelling & pacing rules in [agents/storyboard-artist.md](./agents/storyboard-artist.md) (100% verbatim script coverage, zero consecutive scene-type repetition, specific GPU/CPU models from [references/scene-catalog.md](./references/scene-catalog.md), clean graph paper without brown shelf line, no stickman in outro; if user already supplied an audio file, you may run a quick read-only `ffprobe` for total duration).
+   - Show TWO compact pieces right in your reply:
+     1. **Concise scene-by-scene Markdown table** (`# & Scene ID`, `Tipe Scene`, `Est. Durasi`, `Narasi / Caption`, `Visual & Properti`, `Transisi & SFX`).
+     2. **Simple ASCII / box wireframe sketches** for each scene (showing exact `9:16` portrait vs `16:9` widescreen layout, top vs bottom caption pill placement, main elements, arrows, stamps, and bars). Example format:
+        ```text
+        #3 custom: laptop_thermal (9:16 · ~5.4s)     #4 compare_bars (16:9 · ~6.0s)
+        +--------------------------+                 +------------------------------------------+
+        |   [Caption Pill - ATAS]  |                 |  [BUDGET DDR5 $140+] VS [HBM $2,000+]    |
+        |  [THIN CHASSIS = HEAT]   |                 |  [==== 1X ====]                          |
+        |  [575W X] --(-65%)->175W |                 |  [========= 4X (+300%) ==========]       |
+        |     ~~~ heat waves ~~~   |                 |          [Caption Pill - BAWAH]          |
+        |   \ [=== keyboard ===]   |                 +------------------------------------------+
+        +--------------------------+
+        ```
+2. **STOP and ask the user explicitly:** apakah sketsa storyboard `v<N>` ini sudah **fix** untuk dipakai, atau ada scene/visual/teks yang mau direvisi dulu? *(Tambahkan catatan 1 baris bahwa kalau user ingin melihat preview papan visual HTML/SVG-nya juga, cukup minta dan baru akan dirender.)*
+3. **Fast revision loop:** On any revision feedback, update the wireframe sketch + table **directly in chat** (`v2`, `v3`, ...) and **STOP again** until the user explicitly confirms **fix / ACC / lanjut**.
+4. **Optional on-demand HTML/SVG visual board (ONLY if the user explicitly asks for visual preview):**
+   - Dispatch `storyboard-artist` ([agents/storyboard-artist.md](./agents/storyboard-artist.md)) or produce `storyboard.json`, render via `python "C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\scripts\render_storyboard.py" --input "<scratch>/storyboard.json" --output "<scratch>/storyboard.html" --mode inline`, save to the artifact directory via native `write_file` (`ArtifactMetadata: { UserFacing: true, RequestFeedback: false }`), and embed inline via `<agent-embed>`.
+   - **NEVER** auto-run `render_storyboard.py`, spawn `storyboard-artist`, or run `remotion still` at Storyboard Gate unless the user explicitly asks for the rendered visual board.
+5. **Only proceed to Production Recipe below after explicit Storyboard confirmation.**
 
 ## Production Recipe
 
@@ -135,7 +143,7 @@ Follow these steps in order once the **Storyboard is confirmed fix**:
 | Aspect | Value / File |
 |---|---|
 | Required intake (4 items) | 1. Topik · 2. Script (kirim atau minta buatin draft + ACC) · 3. Format (`9:16` Reels vs `16:9` Long) · 4. VO source (ElevenLabs API vs user audio) |
-| Storyboard Artist & board | Subagent [agents/storyboard-artist.md](./agents/storyboard-artist.md) + `python "...\scripts\render_storyboard.py"` → visual HTML/SVG board + table; loop revisions via `send_message` until **fix** |
+| Storyboard Gate (fast first) | Default: instant ASCII wireframe sketches + Markdown table directly in chat (revisi sampai **fix**); visual HTML/SVG board (`render_storyboard.py` + `agents/storyboard-artist.md`) ONLY when explicitly requested |
 | Master template | `C:\Users\eq\.gemini\config\skills\creating-sketch-explainer-reels\assets\template` |
 | Scaffold script | `powershell -File "...\scripts\scaffold_video.ps1" -TargetDir "<dir>" -Format "9:16\|16:9" [-NoCaptions]` |
 | ElevenLabs TTS script | `python "...\scripts\elevenlabs_tts.py" <quota\|voices\|models\|plan\|generate --approve>` (voice tetap `XA3P1cj7XJexe6Zq0ATX`; model dipilih user dari hasil `models`) |
@@ -153,7 +161,8 @@ Follow these steps in order once the **Storyboard is confirmed fix**:
 |---|---|
 | Assuming `9:16` Reels or uploaded audio on bare `/creating-sketch-explainer-reels` | STOP at the Intake Gate and ask all 4 items (topik, script/buatin draft, `9:16` vs `16:9`, ElevenLabs vs own VO) |
 | Scaffolding or calling ElevenLabs on an unapproved draft script | When user asks you to draft the script from a topic, present the draft and STOP until user gives explicit ACC before moving to Storyboard |
-| Skipping the Storyboard Artist or visual board, or starting to scaffold/code right after script is ready | Always dispatch `storyboard-artist` (`agents/storyboard-artist.md`), render the visual HTML/SVG board via `render_storyboard.py`, and STOP (looping revisions via `send_message`) until user confirms **fix** |
+| Rendering HTML/SVG boards, spawning a subagent, or running `remotion still` unasked during Storyboard Gate | Default to instant ASCII box wireframe sketches + concise Markdown table directly in chat (~5s); only run `render_storyboard.py` / `storyboard-artist` subagent if user explicitly asks for the visual HTML preview |
+| Skipping storyboard confirmation or starting to scaffold/code right after script is ready | Always present the wireframe sketch storyboard + table first and STOP (looping revisions directly in chat) until user confirms **fix** |
 | Running `elevenlabs_tts.py plan` with a guessed model or `generate --approve` right away | Fetch live `models` first and ask which `model_id` the user wants (voice stays `XA3P1cj7XJexe6Zq0ATX`); then run `plan` (0 credits), show cost summary, and wait for explicit approval |
 | Rendering `ExplainerReel` for a 16:9 video or placing 16:9 graphics at `y > 880px` | Pass `-Format "16:9"`, render `ExplainerLong`, and keep stage inside `y = 45–880px` above bottom `CaptionPill` |
 | Running `npm install` inside a `Vid <N>` or `Long <N>` folder | Skip per-video `npm install` — `G:\Code\Slop Reels\node_modules` is shared across all projects |
