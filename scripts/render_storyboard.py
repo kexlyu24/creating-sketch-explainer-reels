@@ -510,9 +510,6 @@ def render_html(data: dict[str, Any], mode: str = "inline") -> str:
     title = data.get("title") or "Visual Storyboard"
     total_dur = sum(float(s.get("durationSec", 0) or 0) for s in scenes)
 
-    panel_w = 272 if landscape else 124
-    panel_h = 153 if landscape else 220
-
     cards_html: list[str] = []
     meta_records: list[dict[str, Any]] = []
 
@@ -539,25 +536,11 @@ def render_html(data: dict[str, Any], mode: str = "inline") -> str:
                 "visualSummary": visual_sum,
                 "transitionIn": trans,
                 "sfx": sfx_list,
+                "svg": svg,
             }
         )
 
-        if mode == "inline":
-            badge_max_w = 140 if landscape else 64
-            cards_html.append(
-                f'<button type="button" data-idx="{i}" '
-                f'class="sb-card group shrink-0 text-left rounded-lg border transition-all p-1.5 '
-                f'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] focus:outline-none">'
-                f'<div class="flex items-center justify-between gap-1 text-xs mb-1 px-0.5" style="width:{panel_w}px;">'
-                f'<span class="font-semibold text-[var(--foreground)]">#{idx}</span>'
-                f'<span class="font-mono text-[var(--muted-foreground)] truncate" style="max-width:{badge_max_w}px;">{esc(type_badge)}</span>'
-                f'<span class="font-mono text-[var(--muted-foreground)]">{dur:.1f}s</span>'
-                f"</div>"
-                f'<div class="rounded overflow-hidden border border-[var(--border)]" style="width:{panel_w}px;height:{panel_h}px;">{svg}</div>'
-                f'<div class="mt-1 text-xs text-[var(--muted-foreground)] truncate" style="max-width:{panel_w}px;">{esc(truncate(narration, 44 if landscape else 22))}</div>'
-                f"</button>"
-            )
-        else:
+        if mode == "standalone":
             cards_html.append(
                 f'<div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden flex flex-col">'
                 f'<div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-[var(--card-border)] text-xs">'
@@ -580,34 +563,60 @@ def render_html(data: dict[str, Any], mode: str = "inline") -> str:
     )
 
     grid_cls = (
-        "grid gap-4 " + ("grid-cols-1 md:grid-cols-2" if landscape else "grid-cols-2 md:grid-cols-4")
+        "grid gap-4 " + ("grid-cols-1 md:grid-cols-2" if landscape else "grid-cols-2 md:grid-cols-3")
     )
 
-    inspector_block = ""
     if mode == "inline":
-        inspector_block = """
-    <div id="inspector" class="pt-2 border-t border-[var(--card-border)] text-xs space-y-1">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span id="ins-title" class="font-semibold text-[var(--foreground)]"></span>
-          <span id="ins-type" class="font-mono px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]"></span>
-        </div>
-        <div class="font-mono text-[var(--muted-foreground)]">
-          <span id="ins-meta"></span>
+        stage_box_style = (
+            "width:520px;max-width:100%;aspect-ratio:16/9;"
+            if landscape
+            else "width:220px;height:390px;"
+        )
+        layout_cls = "flex flex-col gap-3" if landscape else "flex flex-col sm:flex-row gap-4 items-start"
+        list_cls = (
+            "flex gap-1.5 overflow-x-auto pb-1"
+            if landscape
+            else "space-y-1 max-h-[195px] overflow-y-auto pr-0.5"
+        )
+        nav_controls = (
+            '<div class="inline-flex items-center gap-1">'
+            '<button id="prevBtn" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-medium">◀ Prev</button>'
+            f'<span id="counter" class="font-mono px-1.5 text-[var(--muted-foreground)]">1 / {max(1, len(scenes))}</span>'
+            '<button id="nextBtn" type="button" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] font-medium">Next ▶</button>'
+            "</div>"
+        )
+        content_area = f"""
+    <div class="{layout_cls}">
+      <div class="shrink-0 rounded-xl overflow-hidden border border-[var(--border)] shadow-sm" style="{stage_box_style}">
+        <div id="stage" class="w-full h-full"></div>
+      </div>
+
+      <div class="flex-1 min-w-0 space-y-2.5 text-xs">
+        <div id="sceneList" class="{list_cls}"></div>
+        <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="ins-title" class="text-sm font-semibold text-[var(--foreground)]"></span>
+            <span id="ins-meta" class="font-mono text-[var(--muted-foreground)]"></span>
+          </div>
+          <div class="p-2 rounded-lg bg-[var(--card)] border border-[var(--card-border)]">
+            <div id="ins-narration" class="text-sm font-medium text-[var(--foreground)] leading-snug"></div>
+            <div id="ins-hl" class="mt-1 font-mono text-[var(--muted-foreground)]"></div>
+          </div>
+          <div>
+            <span class="font-semibold text-[var(--foreground)]">Visual: </span>
+            <span id="ins-visual" class="text-[var(--muted-foreground)]"></span>
+          </div>
         </div>
       </div>
-      <div id="ins-narration" class="text-[var(--foreground)]"></div>
-      <div id="ins-visual" class="text-[var(--muted-foreground)]"></div>
     </div>
 """
-
-    content_area = (
-        f'<div class="flex gap-3 overflow-x-auto pb-1">{"".join(cards_html)}</div>' + inspector_block
-        if mode == "inline"
-        else f'<div class="{grid_cls}">{"".join(cards_html)}</div>'
-    )
+    else:
+        nav_controls = ""
+        content_area = f'<div class="{grid_cls}">{"".join(cards_html)}</div>'
 
     meta_json = json.dumps(meta_records, ensure_ascii=False).replace("</", "<\\/")
+    is_land_js = "true" if landscape else "false"
+    is_inline_js = "true" if mode == "inline" else "false"
 
     return f"""<!DOCTYPE html>
 <html>
@@ -626,17 +635,20 @@ def render_html(data: dict[str, Any], mode: str = "inline") -> str:
     </defs>
   </svg>
 
-  <div class="py-2 space-y-2.5">
+  <div class="py-1.5 space-y-2.5">
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
       <div class="flex flex-wrap items-center gap-2">
         <span class="font-semibold text-[var(--foreground)]">{esc(title)}</span>
         <span class="font-mono px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">v{version} · {esc(fmt)} · {len(scenes)} scenes · ~{total_dur:.1f}s</span>
         <span class="text-[var(--muted-foreground)]">{"Caption ON" if show_captions else "Caption OFF"}</span>
       </div>
-      <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
-        <input id="toggleSafe" type="checkbox" class="accent-[var(--primary)]" />
-        <span>Safe Zone</span>
-      </label>
+      <div class="flex items-center gap-3">
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <input id="toggleSafe" type="checkbox" class="accent-[var(--primary)]" />
+          <span>Safe Zone</span>
+        </label>
+        {nav_controls}
+      </div>
     </div>
 
     {content_area}
@@ -644,31 +656,60 @@ def render_html(data: dict[str, Any], mode: str = "inline") -> str:
 
   <script>
     const SCENES = {meta_json};
+    const IS_LANDSCAPE = {is_land_js};
+    const IS_INLINE = {is_inline_js};
     const safeCb = document.getElementById("toggleSafe");
-    safeCb.addEventListener("change", () => {{
+    let active = 0;
+
+    function syncSafeOverlay() {{
       document.querySelectorAll(".safe-zone-layer").forEach((el) => {{
         el.style.display = safeCb.checked ? "inline" : "none";
       }});
-    }});
-
-    const cards = Array.from(document.querySelectorAll(".sb-card"));
-    function selectScene(i) {{
-      const sc = SCENES[i];
-      if (!sc) return;
-      cards.forEach((c, idx) => {{
-        c.style.borderColor = idx === i ? "var(--primary)" : "var(--border)";
-      }});
-      const t = document.getElementById("ins-title");
-      if (!t) return;
-      t.textContent = "#" + sc.index + " " + sc.id;
-      document.getElementById("ins-type").textContent = sc.type + " · " + sc.durationSec.toFixed(1) + "s";
-      document.getElementById("ins-meta").textContent = "trans: " + sc.transitionIn + " · sfx: " + sc.sfx;
-      const hl = sc.highlightWords && sc.highlightWords.length ? "  [Highlight: " + sc.highlightWords.join(", ") + "]" : "";
-      document.getElementById("ins-narration").textContent = 'Narasi: "' + sc.narration + '"' + hl;
-      document.getElementById("ins-visual").textContent = "Visual: " + sc.visualSummary;
     }}
-    cards.forEach((c) => c.addEventListener("click", () => selectScene(Number(c.dataset.idx))));
-    if (cards.length) selectScene(0);
+    safeCb.addEventListener("change", syncSafeOverlay);
+
+    if (IS_INLINE && SCENES.length) {{
+      const list = document.getElementById("sceneList");
+      const stage = document.getElementById("stage");
+      SCENES.forEach((sc, i) => {{
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = IS_LANDSCAPE
+          ? "sb-item shrink-0 px-2.5 py-1 rounded-lg border text-left transition-all border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]"
+          : "sb-item w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-left transition-all border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]";
+        btn.innerHTML = IS_LANDSCAPE
+          ? `<span class="font-semibold text-[var(--foreground)]">#${{sc.index}}</span> <span class="font-mono text-[var(--muted-foreground)]">${{sc.type}}</span> <span class="font-mono text-[var(--muted-foreground)]">${{sc.durationSec.toFixed(1)}}s</span>`
+          : `<div class="flex items-center gap-2 min-w-0"><span class="font-semibold text-[var(--foreground)] shrink-0">#${{sc.index}}</span><span class="font-mono text-[var(--muted-foreground)] truncate">${{sc.type}}</span></div><span class="font-mono text-[var(--muted-foreground)] shrink-0">${{sc.durationSec.toFixed(1)}}s</span>`;
+        btn.addEventListener("click", () => selectScene(i));
+        list.appendChild(btn);
+      }});
+
+      function selectScene(i) {{
+        active = (i + SCENES.length) % SCENES.length;
+        const sc = SCENES[active];
+        stage.innerHTML = sc.svg;
+        syncSafeOverlay();
+        document.querySelectorAll(".sb-item").forEach((el, j) => {{
+          el.style.borderColor = j === active ? "var(--primary)" : "var(--border)";
+          el.style.backgroundColor = j === active ? "var(--secondary)" : "var(--card)";
+        }});
+        document.getElementById("counter").textContent = `${{active + 1}} / ${{SCENES.length}}`;
+        document.getElementById("ins-title").textContent = `#${{sc.index}} · ${{sc.id}}`;
+        document.getElementById("ins-meta").textContent = `${{sc.type}} · ${{sc.durationSec.toFixed(1)}}s · ${{sc.transitionIn}} · sfx: ${{sc.sfx}}`;
+        document.getElementById("ins-narration").textContent = `"${{sc.narration}}"`;
+        const hl = sc.highlightWords && sc.highlightWords.length ? "Highlight: " + sc.highlightWords.join(", ") : "";
+        document.getElementById("ins-hl").textContent = hl;
+        document.getElementById("ins-visual").textContent = sc.visualSummary;
+      }}
+
+      document.getElementById("prevBtn").addEventListener("click", () => selectScene(active - 1));
+      document.getElementById("nextBtn").addEventListener("click", () => selectScene(active + 1));
+      window.addEventListener("keydown", (e) => {{
+        if (e.key === "ArrowLeft") selectScene(active - 1);
+        if (e.key === "ArrowRight") selectScene(active + 1);
+      }});
+      selectScene(0);
+    }}
   </script>
 </body>
 </html>

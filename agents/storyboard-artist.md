@@ -37,16 +37,13 @@ Always read `references/scene-catalog.md` inside the `creating-sketch-explainer-
 
 ## Output Modes
 
-### Mode 1 (Default — Fast Wireframe Sketch in Chat)
-Used by default at the Storyboard Gate so the user never waits for heavy rendering:
-- Produce a **concise Markdown scene table** + **simple ASCII box wireframe sketches** for every scene directly in chat (narrow portrait box for `9:16` with top caption pill; wide landscape box for `16:9` with bottom caption pill unless `showCaptions: false`).
-- Keep each wireframe compact (6–9 lines tall), showing banner, key hardware/objects, arrows/bars/stamps, and caption placement.
-- Do **NOT** generate raw SVG strings, JSON files, or run `render_storyboard.py` in this mode.
+### Mode 1 (Default — Fast 1-Step Big-Stage HTML/SVG Sketch)
+Used by default at the Storyboard Gate — fast (~15–25s, NO separate subagent wait, NO Remotion render) AND large enough to inspect comfortably inside chat:
+- Draw simple, bold hand-drawn sketch primitives (`<rect>`, `<text>`, `<path>`, `<circle>` with `#16161a` strokes & theme fills) on clean `#eee8dd` graph paper — do NOT spend minutes crafting intricate fan blades or complex polygons at storyboard stage.
+- Always present inside a **Big Split-Stage Viewer** (`220×390px` main canvas for `9:16` alongside scene list & details, or `520×292px` main canvas for `16:9`, with `◀ Prev` / `Next ▶` buttons, arrow-key navigation, and `Safe Zone` toggle) — NEVER tiny `120px`-wide thumbnails alone.
 
-### Mode 2 (On-Demand — Visual HTML/SVG Board JSON)
-Used **ONLY when the user explicitly requests** a rendered visual HTML/SVG board preview (`scripts/render_storyboard.py`):
-
-Return a **single valid JSON object** matching the schema below (ready for `scripts/render_storyboard.py`), followed by 2–4 concise bullet notes highlighting key visual metaphors or custom scenes that need special attention during review.
+### Mode 2 (Optional JSON Pipeline for `scripts/render_storyboard.py`)
+If generating via `scripts/render_storyboard.py --mode inline` (which also uses the Big Split-Stage Viewer), use this JSON schema:
 
 ```json
 {
